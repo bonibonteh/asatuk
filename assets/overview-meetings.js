@@ -2,7 +2,7 @@
 var cfg=window.ASATUK_SUPABASE;if(!window.supabase||!cfg||!window.ASATUKAuth)return;
 var db=window.ASATUKAuth.getClient(cfg),busy=false;
 function render(user){var host=document.getElementById('metrics');if(!host||busy)return;busy=true;
- var since=new Date(Date.now()-2*3600*1000).toISOString();
+ var d0=new Date();d0.setHours(0,0,0,0);var since=d0.toISOString();
  Promise.all([db.from('council_meetings').select('id,title,starts_at,meeting_link,chapter').eq('status','scheduled').gte('starts_at',since).order('starts_at').limit(5),
   db.from('connect_notifications').select('meeting_id').eq('user_id',user.id).is('read_at',null)]).then(function(res){
   busy=false;var ms=(res[0]&&res[0].data)||[],un={};((res[1]&&res[1].data)||[]).forEach(function(n){un[n.meeting_id]=1});
