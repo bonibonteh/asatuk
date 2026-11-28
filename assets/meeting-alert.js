@@ -1,6 +1,6 @@
 (function(){'use strict';
 function go(hub){if(!hub||!hub.db||!hub.user)return;var main=document.querySelector('#app main.wrap');if(!main)return;
- var since=new Date(Date.now()-2*3600*1000).toISOString();
+ var d0=new Date();d0.setHours(0,0,0,0);var since=d0.toISOString();
  Promise.all([hub.db.from('council_meetings').select('id,title,starts_at,meeting_link,chapter,status').eq('status','scheduled').gte('starts_at',since).order('starts_at').limit(5),
   hub.db.from('connect_notifications').select('id,meeting_id').eq('user_id',hub.user.id).is('read_at',null)]).then(function(res){
   var ms=(res[0]&&res[0].data)||[];if(!ms.length)return;var unread={};((res[1]&&res[1].data)||[]).forEach(function(n){unread[n.meeting_id]=1});
