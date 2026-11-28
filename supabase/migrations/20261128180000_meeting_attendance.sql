@@ -1,0 +1,1 @@
+-- Applied live as migration "meeting_attendance": connect_participants gains chapter/docket/role_title/attendance_status/marked_by; RPCs connect_check_in, connect_check_out, connect_mark_attendance, connect_attendance, connect_attendance_summary.
