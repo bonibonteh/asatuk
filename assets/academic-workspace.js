@@ -58,7 +58,7 @@ const nameOf=id=>{const s=S.staff.find(x=>x.user_id===id);return s?s.display_nam
 /* ---------- shell ---------- */
 function nav(){$('ac-nav').innerHTML=NAV.map(n=>'<button data-s="'+n[0]+'" class="'+(S.sec===n[0]?'on':'')+'"><span class="em">'+n[2].charAt(0)+'</span><span class="t">'+n[2]+'</span></button>').join('');
  $('ac-nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.s))}
-async function go(s){S.sec=s;nav();$('ac-side').classList.remove('open');history.replaceState(null,'','#'+s);const v=$('ac-view');v.innerHTML='<p class="ac-box">Loading…</p>';
+async function go(s){S.sec=s;nav();$('ac-side').classList.remove('open');const v=$('ac-view');v.innerHTML='<p class="ac-box">Loading…</p>';
  try{await SEC[s](v)}catch(e){v.innerHTML='<div class="ac-box"><h2>Could not load this section</h2><p>'+esc(e.message||e)+'</p></div>'}}
 const SEC={};
 /* ---------- overview ---------- */
