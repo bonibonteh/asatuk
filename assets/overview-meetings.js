@@ -14,7 +14,7 @@ function render(user){var host=document.getElementById('metrics');if(!host||busy
    var t=document.createElement('div'),b=document.createElement('b');b.textContent=m.title;t.appendChild(b);
    var d=document.createElement('div');d.style.cssText='color:#72736c;font-size:14px';d.textContent=new Date(m.starts_at).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+(m.chapter||'All chapters')+(un[m.id]?' · NEW':'');t.appendChild(d);r.appendChild(t);
    var a=document.createElement('div');a.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
-   if(m.meeting_link){var j=document.createElement('a');j.href=m.meeting_link;j.target='_blank';j.rel='noopener';j.textContent='Join';j.style.cssText='padding:8px 14px;border-radius:10px;background:#a73a2e;color:#fff;text-decoration:none;font-weight:600';a.appendChild(j)}
+   if(m.meeting_link){var j=document.createElement('a');j.href='connect.html#join='+m.id;j.textContent='Join';j.style.cssText='padding:8px 14px;border-radius:10px;background:#a73a2e;color:#fff;text-decoration:none;font-weight:600';a.appendChild(j)}
    var o=document.createElement('a');o.href='connect.html';o.textContent='Meeting room & minutes';o.style.cssText='padding:8px 14px;border-radius:10px;border:1px solid #deddd5;background:#fff;color:inherit;text-decoration:none;font-weight:600';a.appendChild(o);r.appendChild(a);s.appendChild(r)});
   if(old)old.replaceWith(s);else host.parentNode.insertBefore(s,host)}).catch(function(){busy=false})}
 var dash=document.getElementById('dashboard');
