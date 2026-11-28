@@ -4,7 +4,7 @@ function go(hub){if(!hub||!hub.db||!hub.user)return;var main=document.querySelec
  Promise.all([hub.db.from('council_meetings').select('id,title,starts_at,meeting_link,chapter,status').eq('status','scheduled').gte('starts_at',since).order('starts_at').limit(5),
   hub.db.from('connect_notifications').select('id,meeting_id').eq('user_id',hub.user.id).is('read_at',null)]).then(function(res){
   var ms=(res[0]&&res[0].data)||[];if(!ms.length)return;var unread={};((res[1]&&res[1].data)||[]).forEach(function(n){unread[n.meeting_id]=1});
-  var sigNow=JSON.stringify([ms,un]),old=document.getElementById('upcoming-meetings');if(old&&old.dataset.sig===sigNow)return;
+  var sigNow=JSON.stringify([ms,unread]),old=document.getElementById('upcoming-meetings');if(old&&old.dataset.sig===sigNow)return;
   var s=document.createElement('section');s.id='upcoming-meetings';s.dataset.sig=sigNow;s.className='panel';s.style.cssText='background:#fff7e0;border:1px solid #f0d58a;padding:14px 18px';
   var h=document.createElement('h2');h.style.margin='0 0 8px';h.textContent='📅 Upcoming meetings';s.appendChild(h);
   ms.forEach(function(m){var r=document.createElement('div');r.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #f0d58a';
