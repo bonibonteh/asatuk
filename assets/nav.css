@@ -39,12 +39,11 @@ nav[aria-label="Main"] .srch.open .srch-btn{position:relative;z-index:3;backgrou
 nav[aria-label="Main"] #res{top:calc(100% + 10px)}
 nav[aria-label="Main"] .menu{display:none}
 /* medium desktop and small laptops */
-@media (min-width:1024px) and (max-width:1319px){
+@media (min-width:1024px) and (max-width:1439px){
  nav[aria-label="Main"]{gap:12px}
  nav[aria-label="Main"] .logo{font-size:17px}nav[aria-label="Main"] .logo img{width:38px;height:38px}
  nav[aria-label="Main"] .navbar{gap:8px}
  nav[aria-label="Main"] .nv-main>li>a,nav[aria-label="Main"] .nv-dd-btn{font-size:11px;letter-spacing:.06em;padding:0 6px}
- nav[aria-label="Main"] .nv-shop span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  nav[aria-label="Main"] .nv-shop{padding:0 4px}
  nav[aria-label="Main"] .nv-actions{gap:6px}
  nav[aria-label="Main"] .navbar .hub-nav,nav[aria-label="Main"] .navbar .admin-nav{padding:0 11px;font-size:10.5px;letter-spacing:.07em}
@@ -87,3 +86,18 @@ nav[aria-label="Main"] .nv-dd-menu{display:flex;flex-direction:column;gap:2px;wi
 nav[aria-label="Main"] .nv-dd-menu li{width:100%;animation:none}
 nav[aria-label="Main"] .nv-dd-menu a{border:0;width:100%}
 @media (max-width:1023px){nav[aria-label="Main"] .nv-dd-menu{display:none;width:100%}nav[aria-label="Main"] .nv-dd.open .nv-dd-menu{display:flex}nav[aria-label="Main"] .nv-dd-menu a{border-bottom:0;border-radius:0}}
+
+/* Online Shop: label always visible + rotating emoji */
+nav[aria-label="Main"] .nv-shop{gap:6px}
+nav[aria-label="Main"] .nv-emo{display:inline-block;flex:none;width:1.4em;text-align:center;font-size:16px;line-height:1;pointer-events:none;user-select:none;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-transform:none;letter-spacing:0}
+nav[aria-label="Main"] .nv-emo.in{animation:nvpop .5s cubic-bezier(.34,1.56,.64,1) both}
+nav[aria-label="Main"] .nv-emo.out{opacity:0;transform:scale(.4) translateY(4px);transition:opacity .18s ease,transform .18s ease}
+@keyframes nvpop{0%{opacity:0;transform:scale(.3) translateY(6px)}60%{opacity:1;transform:scale(1.25) translateY(-2px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){nav[aria-label="Main"] .nv-emo.in{animation:none!important}}
+@media (min-width:1024px) and (max-width:1199px){
+ nav[aria-label="Main"] .nv-shop{font-size:10.5px;letter-spacing:.04em;gap:4px;padding:0 2px}
+ nav[aria-label="Main"] .nv-emo{font-size:14px;width:1.3em}
+ nav[aria-label="Main"] .nv-main>li>a,nav[aria-label="Main"] .nv-dd-btn{padding:0 4px;letter-spacing:.03em}
+ nav[aria-label="Main"] .navbar .hub-nav,nav[aria-label="Main"] .navbar .admin-nav{padding:0 9px;letter-spacing:.04em}
+ nav[aria-label="Main"] .logo{font-size:15px;gap:6px}nav[aria-label="Main"] .logo img{width:32px;height:32px}
+}
