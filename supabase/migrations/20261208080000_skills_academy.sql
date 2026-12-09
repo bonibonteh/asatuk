@@ -1,3 +1,4 @@
+-- NOTE: applied live in parts (skills_academy_a_schema, _b_functions, _c_guard_hardening, _d_complete_partial_refund, _e_my_bookings). This file mirrors the final state.
 -- ASA TUK Skills Academy: instructors, courses, bookings, ledger, audit. Payments stay OFF until a policy version is adopted and enabled.
 -- Chapters use the existing values: 'Architecture' (Architects Chapter), 'Urban Planning' (Planners Chapter), 'Association' (central).
 
@@ -14,7 +15,7 @@ create or replace function private.ac_fin(p_chapter text) returns boolean langua
  select private.ac_admin() or exists(select 1 from council_role_assignments where user_id=auth.uid() and is_active and chapter in (p_chapter,'Association') and (can_manage_finance or docket='Treasury')) $$;
 create or replace function private.ac_staff(p_chapter text) returns boolean language sql stable security definer set search_path=public as $$
  select private.ac_team(p_chapter) or private.ac_sg(p_chapter) or private.ac_fin(p_chapter) $$;
-create or replace function private.ac_internal() returns boolean language sql stable as $$ select coalesce(current_setting('academy.internal',true),'')='1' $$;
+create or replace function private.ac_internal() returns boolean language sql stable as $$ select coalesce(current_setting('academy.internal',true),'')='1' and current_user not in ('authenticated','anon') $$;
 create or replace function private.ac_audit(p_action text, p_entity text, p_id uuid, p_chapter text, p_detail jsonb default '{}') returns void language plpgsql security definer set search_path=public as $$
 begin insert into academy_audit_logs(actor,action,entity,entity_id,chapter,detail) values(auth.uid(),p_action,p_entity,p_id,p_chapter,coalesce(p_detail,'{}')); end$$;
 create or replace function private.ac_notify(p_user uuid, p_title text, p_body text, p_link text default null) returns void language plpgsql security definer set search_path=public as $$
@@ -105,14 +106,16 @@ begin
 drop trigger if exists ac_iprof_guard on academy_instructor_profiles;
 create trigger ac_iprof_guard before insert or update on academy_instructor_profiles for each row execute function private.ac_iprof_guard();
 
-do $$ declare t text; begin
- foreach t in array array['academy_academic_reviews','academy_approval_decisions','academy_commission_ledger','academy_audit_logs','academy_payments','academy_refunds','academy_payouts'] loop
-  execute format('drop trigger if exists ac_append_only on %I; create trigger ac_append_only before update or delete on %I for each row execute function private.ac_append_only()',t,t);
- end loop;
- foreach t in array array['academy_bookings','academy_progress','academy_certificates'] loop
-  execute format('drop trigger if exists ac_lock on %I; create trigger ac_lock before update on %I for each row execute function private.ac_lock_internal()',t,t);
- end loop;
-end$$;
+create trigger ac_append_only_rev before update or delete on academy_academic_reviews for each row execute function private.ac_append_only();
+create trigger ac_append_only_dec before update or delete on academy_approval_decisions for each row execute function private.ac_append_only();
+create trigger ac_append_only_led before update or delete on academy_commission_ledger for each row execute function private.ac_append_only();
+create trigger ac_append_only_aud before update or delete on academy_audit_logs for each row execute function private.ac_append_only();
+create trigger ac_append_only_pay before update or delete on academy_payments for each row execute function private.ac_append_only();
+create trigger ac_append_only_ref before update or delete on academy_refunds for each row execute function private.ac_append_only();
+create trigger ac_append_only_po before update or delete on academy_payouts for each row execute function private.ac_append_only();
+create trigger ac_lock_book before update on academy_bookings for each row execute function private.ac_lock_internal();
+create trigger ac_lock_prog before update on academy_progress for each row execute function private.ac_lock_internal();
+create trigger ac_lock_cert before update on academy_certificates for each row execute function private.ac_lock_internal();
 
 -- ---------- RLS ----------
 do $$ declare t text; begin
@@ -350,7 +353,7 @@ begin
  select * into b from academy_bookings where id=p_booking; if not found then raise exception 'Booking not found'; end if;
  select * into c from academy_courses where id=b.course_id;
  if c.instructor_id<>auth.uid() and not private.ac_team(b.chapter) then raise exception 'Only the instructor can record completion'; end if;
- if b.status<>'enrolled' then raise exception 'Only enrolled learners can be marked complete'; end if;
+ if b.status not in ('enrolled','partially_refunded') then raise exception 'Only enrolled learners can be marked complete'; end if;
  select full_name into nm from academy_profiles where user_id=b.user_id;
  select display_name into ins from academy_instructor_profiles where user_id=c.instructor_id;
  cr:='ASA-CERT-'||to_char(now(),'YYYY')||'-'||lpad(nextval('academy_cert_seq')::text,5,'0');
@@ -475,3 +478,9 @@ create policy ac_priv_sel on storage.objects for select to authenticated using (
 create policy ac_priv_del on storage.objects for delete to authenticated using (bucket_id='academy-private' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy ac_pub_ins on storage.objects for insert to authenticated with check (bucket_id='academy-public' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy ac_pub_sel on storage.objects for select using (bucket_id='academy-public');
+
+create or replace function public.academy_my_bookings() returns jsonb language sql stable security definer set search_path=public as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'ref',b.ref,'status',b.status,'amount',b.amount,'created_at',b.created_at,'expires_at',b.expires_at,'course_id',c.id,'title',c.title,'chapter',c.chapter,'format',c.format,'instructor',p.display_name,'session_start',s.starts_at,'venue',s.venue,'join_link',case when b.status in ('enrolled','completed','partially_refunded') then s.join_link end,'percent',g.percent,'completed_at',g.completed_at,'cert_ref',ce.ref,'reviewed',exists(select 1 from academy_reviews r where r.booking_id=b.id)) order by b.created_at desc),'[]'::jsonb)
+ from academy_bookings b join academy_courses c on c.id=b.course_id left join academy_instructor_profiles p on p.user_id=c.instructor_id left join academy_sessions s on s.id=b.session_id left join academy_progress g on g.booking_id=b.id left join academy_certificates ce on ce.booking_id=b.id where b.user_id=auth.uid() $$;
+revoke all on function public.academy_my_bookings() from public, anon;
+grant execute on function public.academy_my_bookings() to authenticated;
