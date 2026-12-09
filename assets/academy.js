@@ -49,9 +49,9 @@ async function swr(key,fetcher,onFresh){var c=rc(key);
  return fresh()}
 async function catalogue(force){if(S.cat&&!force)return S.cat;
  if(force){try{S.cat=await rpc('academy_catalogue');wc('cat',S.cat)}catch(e){S.cat=S.cat||[]}return S.cat}
- try{S.cat=await swr('cat',function(){return rpc('academy_catalogue')},function(d){S.cat=d;if(LIVE.indexOf(route().name)>-1)render(true)})}catch(e){S.cat=[]}return S.cat}
+ try{S.cat=await swr('cat',function(){var e=window.__acCat;window.__acCat=null;return e?e.then(function(d){if(d)return d;return rpc('academy_catalogue')}):rpc('academy_catalogue')},function(d){S.cat=d;if(LIVE.indexOf(route().name)>-1)render(true)})}catch(e){S.cat=[]}return S.cat}
 async function categories(){if(S.cats)return S.cats;
- try{S.cats=await swr('cats',function(){return db.from('academy_categories').select('id,name,chapter,architects_only').eq('active',true).order('name').then(function(r){if(r.error)throw r.error;return r.data||[]})},function(d){S.cats=d})}catch(e){S.cats=[]}return S.cats}
+ try{S.cats=await swr('cats',function(){var e=window.__acCats;window.__acCats=null;if(e)return e.then(function(d){if(d)return d;return db.from('academy_categories').select('id,name,chapter,architects_only').eq('active',true).order('name').then(function(r){if(r.error)throw r.error;return r.data||[]})});return db.from('academy_categories').select('id,name,chapter,architects_only').eq('active',true).order('name').then(function(r){if(r.error)throw r.error;return r.data||[]})},function(d){S.cats=d})}catch(e){S.cats=[]}return S.cats}
 async function policy(){if(S.policy)return S.policy;
  try{S.policy=await swr('pol',function(){return db.from('academy_policy_versions').select('*').order('version',{ascending:false}).limit(1).then(function(r){if(r.error)throw r.error;return (r.data&&r.data[0])||{commission_pct:10,payments_enabled:false,adopted:false}})},function(d){S.policy=d})}catch(e){S.policy={commission_pct:10,payments_enabled:false,adopted:false}}return S.policy}
 function card(c,i){var pl=c.chapter==='Urban Planning';
