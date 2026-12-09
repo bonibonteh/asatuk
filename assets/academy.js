@@ -27,7 +27,7 @@ function profileForm(){var p=S.profile||{};
 function wireProfile(after){if(!$('p-save'))return;$('p-save').onclick=async function(){var m=$('p-msg'),n=$('p-name').value.trim();if(!n)return say(m,'Enter your full name.',1);
  var row={user_id:S.user.id,full_name:n,phone:$('p-phone').value.trim(),institution:$('p-inst').value.trim(),learner_type:$('p-type').value,programme:$('p-prog').value.trim(),chapter:$('p-ch').value||null,is_member:$('p-type').value==='member',updated_at:new Date().toISOString()};
  var r=await db.from('academy_profiles').upsert(row);if(r.error)return say(m,r.error.message,1);await loadUser();after()}}
-function need(view,after,withProfile){ /* returns true if the viewer is ready */
+function need(view,after,withProfile){ /* returns true if the viewer is ready (auth already awaited by render) */
  if(!S.user){view.innerHTML='<div class="ac-wrap">'+authPanel('Sign in to continue')+'</div>';wireAuth(after);return false}
  if(withProfile&&!S.profile){view.innerHTML='<div class="ac-wrap">'+profileForm()+'</div>';wireProfile(after);return false}return true}
 
@@ -39,14 +39,26 @@ function nav(){var r=route(),el=$('ac-bar');if(!el)return;
  if($('ac-out'))$('ac-out').onclick=async function(){await db.auth.signOut({scope:'local'});S.user=null;S.profile=null;nav();render()}}
 
 /* ---------- data ---------- */
-async function catalogue(force){if(S.cat&&!force)return S.cat;try{S.cat=await rpc('academy_catalogue')}catch(e){S.cat=[]}return S.cat}
-async function categories(){if(S.cats)return S.cats;var r=await db.from('academy_categories').select('id,name,chapter,architects_only').eq('active',true).order('name');S.cats=r.data||[];return S.cats}
-async function policy(){if(S.policy)return S.policy;var r=await db.from('academy_policy_versions').select('*').order('version',{ascending:false}).limit(1);S.policy=(r.data&&r.data[0])||{commission_pct:10,payments_enabled:false,adopted:false};return S.policy}
+function rc(k){try{return JSON.parse(localStorage.getItem('ac-'+k))}catch(e){return null}}
+function wc(k,d){try{localStorage.setItem('ac-'+k,JSON.stringify(d))}catch(e){}}
+var LIVE=['home','courses','architecture','planning','instructors'];
+/* stale-while-revalidate: show cached data instantly, refresh in the background */
+async function swr(key,fetcher,onFresh){var c=rc(key);
+ var fresh=function(){return fetcher().then(function(d){var changed=JSON.stringify(d)!==JSON.stringify(c);wc(key,d);if(c&&changed&&onFresh)onFresh(d);return d})};
+ if(c){fresh().catch(function(){});return c}
+ return fresh()}
+async function catalogue(force){if(S.cat&&!force)return S.cat;
+ if(force){try{S.cat=await rpc('academy_catalogue');wc('cat',S.cat)}catch(e){S.cat=S.cat||[]}return S.cat}
+ try{S.cat=await swr('cat',function(){return rpc('academy_catalogue')},function(d){S.cat=d;if(LIVE.indexOf(route().name)>-1)render(true)})}catch(e){S.cat=[]}return S.cat}
+async function categories(){if(S.cats)return S.cats;
+ try{S.cats=await swr('cats',function(){return db.from('academy_categories').select('id,name,chapter,architects_only').eq('active',true).order('name').then(function(r){if(r.error)throw r.error;return r.data||[]})},function(d){S.cats=d})}catch(e){S.cats=[]}return S.cats}
+async function policy(){if(S.policy)return S.policy;
+ try{S.policy=await swr('pol',function(){return db.from('academy_policy_versions').select('*').order('version',{ascending:false}).limit(1).then(function(r){if(r.error)throw r.error;return (r.data&&r.data[0])||{commission_pct:10,payments_enabled:false,adopted:false}})},function(d){S.policy=d})}catch(e){S.policy={commission_pct:10,payments_enabled:false,adopted:false}}return S.policy}
 function card(c,i){var pl=c.chapter==='Urban Planning';
  return '<article class="ac-card" style="animation-delay:'+Math.min(i*50,400)+'ms"><div class="ac-thumb'+(pl?' pl':'')+'"'+(c.thumbnail_url?' style="background-image:url(\''+esc(c.thumbnail_url)+'\')"':'')+'>'+(c.thumbnail_url?'':esc((c.category||'?').charAt(0)))+'</div><div class="ac-body"><div class="meta"><span class="ac-tag '+(pl?'am':'')+'">'+esc(CH[c.chapter]||c.chapter)+'</span><span class="ac-tag gy">'+esc(c.category||'')+'</span>'+(c.architects_only?'<span class="ac-tag rd">Architects only</span>':'')+'</div><h3>'+esc(c.title)+'</h3><div class="meta">'+esc(c.instructor||'Instructor')+(c.verified?' · <b style="color:#0f766e">✔ Verified</b>':'')+'</div><div class="meta"><span>'+esc(c.level)+'</span><span>· '+esc(c.format)+'</span><span>· '+esc(c.duration_hours||'?')+'h</span></div><div class="meta">Next: '+fdt(c.next_session)+' · '+(c.seats_left>0?c.seats_left+' seats left':'<b>Full</b>')+'</div>'+(c.rating?'<div class="meta">★ '+c.rating+' ('+c.reviews+')</div>':'')+'<div class="ac-price">'+(Number(c.fee)?ksh(c.fee):'Free')+'</div><a class="ac-btn dk sm" href="#/course/'+c.id+'">View course</a></div></article>'}
 
 /* ---------- views ---------- */
-async function home(v){var c=await catalogue(),cats=await categories();
+async function home(v){var all=await Promise.all([catalogue(),categories()]),c=all[0],cats=all[1];if(!v.isConnected)return;
  var cnt=function(ch){return cats.filter(function(x){return x.chapter===ch}).length};
  v.innerHTML='<div class="ac-wrap"><section class="ac-hero"><h1>Learn Skills. Build Your Future.</h1><p>Practical training in architecture, planning and design technology, taught by vetted instructors. Open to ASA TUK members, TUK students, graduates and other learners.</p><a class="ac-btn" href="#/courses">Browse Courses</a> <a class="ac-btn alt" href="#/apply">Become an Instructor</a></section>'
  +'<div class="ac-stats"><div class="ac-stat"><b>'+c.length+'</b>Approved courses</div><div class="ac-stat"><b>'+cats.length+'</b>Training categories</div><div class="ac-stat"><b>2</b>Chapters</div><div class="ac-stat"><b>'+c.filter(function(x){return x.next_session}).length+'</b>With upcoming sessions</div></div>'
@@ -58,7 +70,7 @@ async function home(v){var c=await catalogue(),cats=await categories();
  v.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){S.F=Object.assign({},S.F,{cat:b.dataset.c,chapter:'',q:''});S.keep=true;location.hash='#/courses'}})}
 function faq(){return [['Do I need to be an ASA TUK member?','No. Members, TUK students, graduates and external learners can all book courses.'],['Which chapter runs which courses?','Architecture software (including BIM, Revit and ArchiCAD) is run by the Architects Chapter. GIS, spatial analysis and planning tools are run by the Planners Chapter. BIM courses are for Architects Chapter learners only.'],['How does payment work?','You see the full price before booking. Your seat is confirmed only after the payment is verified. Online payment opens once the Council adopts the Academy payment policy.'],['What is the ASA TUK commission?','ASA TUK proposes a 10% facilitation commission on paid courses, taken from the instructor\'s fee, not added to the learner\'s price. It is not a tax.'],['How do I contact support?','Use the Help &amp; Support tab or email asatuk@students.tukenya.ac.ke.']].map(function(q){return '<details><summary>'+q[0]+'</summary><p>'+q[1]+'</p></details>'}).join('')}
 
-async function courses(v,preset){var c=await catalogue(),cats=await categories();if(S.keep)S.keep=false;else S.F={q:'',chapter:'',cat:'',level:'',format:'',max:'',avail:''};var F=S.F;if(preset!==undefined)F.chapter=preset;
+async function courses(v,preset){var all=await Promise.all([catalogue(),categories()]),c=all[0],cats=all[1];if(!v.isConnected)return;if(S.keep)S.keep=false;else S.F={q:'',chapter:'',cat:'',level:'',format:'',max:'',avail:''};var F=S.F;if(preset!==undefined)F.chapter=preset;
  var chapterLock=preset!==undefined&&preset!=='';
  function list(){var q=F.q.toLowerCase(),r=c.filter(function(x){return (!F.chapter||x.chapter===F.chapter)&&(!F.cat||x.category_id===F.cat)&&(!F.level||x.level===F.level)&&(!F.format||x.format===F.format)&&(!F.max||Number(x.fee)<=Number(F.max))&&(!F.avail||x.seats_left>0)&&(!q||(x.title+' '+x.instructor+' '+x.category+' '+(x.description||'')).toLowerCase().indexOf(q)>-1)});
   $('ac-list').innerHTML=r.length?r.map(card).join(''):'<div class="ac-panel ac-empty" style="grid-column:1/-1">No courses match these filters.</div>'}
@@ -67,9 +79,9 @@ async function courses(v,preset){var c=await catalogue(),cats=await categories()
  var bind=function(id,k,ev,fn){var e=$(id);if(e)e.addEventListener(ev,function(){F[k]=fn?fn(e):e.value;list()})};
  bind('f-q','q','input');bind('f-ch','chapter','change');bind('f-cat','cat','change');bind('f-lv','level','change');bind('f-fm','format','change');bind('f-mx','max','input');bind('f-av','avail','change',function(e){return e.checked?'1':''});list()}
 
-async function course(v,id){var d=null;try{d=await rpc('academy_course_detail',{p_id:id})}catch(e){}
+async function course(v,id){var pp=policy(),d=null;try{d=await rpc('academy_course_detail',{p_id:id})}catch(e){}if(!v.isConnected)return;
  if(!d){v.innerHTML='<div class="ac-wrap"><div class="ac-panel ac-empty">This course is not available. <a href="#/courses">Browse courses</a></div></div>';return}
- var pol=await policy(),com=Math.round(d.fee*d.commission_pct)/100,ins=d.instructor||{};
+ if(!v.isConnected)return;var pol=await policy(),com=Math.round(d.fee*d.commission_pct)/100,ins=d.instructor||{};
  v.innerHTML='<div class="ac-wrap"><a href="#/courses">← All courses</a><div class="ac-cols"><div><h2 style="margin-top:8px">'+esc(d.title)+'</h2><div class="ac-chips"><span class="ac-tag">'+esc(CH[d.chapter]||d.chapter)+'</span><span class="ac-tag gy">'+esc(d.category||'')+'</span><span class="ac-tag am">'+esc(d.level)+'</span><span class="ac-tag gy">'+esc(d.format)+'</span>'+(d.architects_only?'<span class="ac-tag rd">Architects Chapter learners only</span>':'')+'</div>'
  +'<div class="ac-panel"><h3>About this course</h3><p style="white-space:pre-wrap">'+esc(d.description)+'</p>'+(d.outcomes?'<h3>Learning outcomes</h3><p style="white-space:pre-wrap">'+esc(d.outcomes)+'</p>':'')+(d.outline?'<h3>Course outline</h3><p style="white-space:pre-wrap">'+esc(d.outline)+'</p>':'')+(d.requirements?'<h3>Requirements (software &amp; equipment)</h3><p style="white-space:pre-wrap">'+esc(d.requirements)+'</p>':'')+'</div>'
  +'<div class="ac-panel"><h3>Instructor</h3><p><b>'+esc(ins.name||'')+'</b> '+(ins.verified?'<span class="ac-tag gn">✔ Verified instructor</span>':'')+'</p><p>'+esc(ins.bio||'')+'</p>'+((ins.skills||[]).length?'<p>'+ins.skills.map(function(s){return '<span class="ac-tag">'+esc(s)+'</span>'}).join(' ')+'</p>':'')+(ins.portfolio_url&&/^https?:/.test(ins.portfolio_url)?'<p><a href="'+esc(ins.portfolio_url)+'" target="_blank" rel="noopener">Portfolio ↗</a></p>':'')+'</div>'
@@ -84,7 +96,7 @@ async function course(v,id){var d=null;try{d=await rpc('academy_course_detail',{
    say(m,'Booking '+ref+' created. '+(Number(d.fee)?(pol.payments_enabled?'Complete payment to confirm your seat.':'Online payment is not open yet. Your seat is held for 24 hours and the finance team will confirm payment with you.'):'You are enrolled.'));
    $('bk-extra').innerHTML='<div class="ac-panel"><h3>Booking reference '+esc(ref)+'</h3><p>Track it under <a href="#/learning">My Learning</a>.</p></div>'}catch(e){$('bk').disabled=false;say(m,e.message,1)}}}
 
-async function instructors(v){var l=[];try{l=await rpc('academy_instructors')}catch(e){}
+async function instructors(v){var l=[];try{l=await swr('ins',function(){return rpc('academy_instructors')},function(d){if(route().name==='instructors')render(true)})}catch(e){}if(!v.isConnected)return;
  v.innerHTML='<div class="ac-wrap"><h2 style="margin-top:0">Find an instructor</h2><div class="ac-grid">'+(l.length?l.map(function(i){return '<article class="ac-card"><div class="ac-body"><h3>'+esc(i.name)+' <span class="ac-tag gn">✔ Verified</span></h3><div class="meta"><span class="ac-tag">'+esc(CH[i.chapter]||i.chapter||'')+'</span><span>'+i.courses+' active course'+(i.courses===1?'':'s')+'</span></div><p>'+esc(i.bio||'')+'</p><div>'+(i.skills||[]).map(function(s){return '<span class="ac-tag">'+esc(s)+'</span>'}).join(' ')+'</div></div></article>'}).join(''):'<div class="ac-panel ac-empty" style="grid-column:1/-1">Verified instructors appear here once their courses are approved.</div>')+'</div></div>'}
 
 /* ---------- apply ---------- */
@@ -155,9 +167,12 @@ async function verify(v,ref){v.innerHTML='<div class="ac-wrap"><h2 style="margin
 async function help(v){v.innerHTML='<div class="ac-wrap"><h2 style="margin-top:0">Help &amp; support</h2><div class="ac-cols"><div>'+faq()+'</div><div class="ac-panel"><h3>Contact support</h3><p>Email <a href="mailto:asatuk@students.tukenya.ac.ke">asatuk@students.tukenya.ac.ke</a> or send a request (sign-in required).</p><div class="ac-form"><label>Type<select id="h-k"><option value="help">Help</option><option value="refund">Refund request</option><option value="dispute">Payment dispute</option><option value="complaint">Complaint</option></select></label><label>Subject<input id="h-s"></label><label class="full">Message<textarea id="h-m" rows="4"></textarea></label></div><p><button class="ac-btn dk" id="h-go">Send</button></p><div class="ac-msg" id="h-r" role="status"></div></div></div></div>';
  $('h-go').onclick=async function(){var m=$('h-r');if(!S.user)return say(m,'Please sign in from My Learning first.',1);if(!$('h-s').value.trim())return say(m,'Add a subject.',1);var r=await db.from('academy_support_requests').insert({user_id:S.user.id,kind:$('h-k').value,subject:$('h-s').value.trim(),message:$('h-m').value.trim()});say(m,r.error?r.error.message:'Sent. The Academy team will follow up.',!!r.error)}}
 
-async function render(){var r=route(),v=$('ac-view');nav();v.innerHTML='<div class="ac-wrap"><p class="ac-empty">Loading…</p></div>';
- try{({home:home,courses:function(x){return courses(x)},course:function(x){return course(x,r.arg)},instructors:instructors,architecture:function(x){return courses(x,'Architecture')},planning:function(x){return courses(x,'Urban Planning')},apply:apply,learning:learning,teach:teach,verify:function(x){return verify(x,r.arg)},help:help}[r.name]||home)(v)}catch(e){v.innerHTML='<div class="ac-wrap"><div class="ac-panel ac-empty">Something went wrong loading this section: '+esc(e.message||e)+'</div></div>'}
- window.scrollTo(0,0)}
+var PRIVATE=['apply','learning','teach'];
+function skeleton(){var c='<div class="ac-card"><div class="ac-thumb" style="background:#e3eeea"></div><div class="ac-body"><div class="sk" style="width:60%"></div><div class="sk"></div><div class="sk" style="width:40%"></div></div></div>';return '<div class="ac-wrap"><div class="ac-grid">'+c+c+c+'</div></div>'}
+async function render(quiet){var r=route(),host=$('ac-view'),v=document.createElement('div');nav();v.innerHTML=skeleton();host.replaceChildren(v);
+ try{if(PRIVATE.indexOf(r.name)>-1){await S.ready;if(!v.isConnected)return}
+  await ({home:home,courses:function(x){return courses(x)},course:function(x){return course(x,r.arg)},instructors:instructors,architecture:function(x){return courses(x,'Architecture')},planning:function(x){return courses(x,'Urban Planning')},apply:apply,learning:learning,teach:teach,verify:function(x){return verify(x,r.arg)},help:help}[r.name]||home)(v)}catch(e){if(v.isConnected)v.innerHTML='<div class="ac-wrap"><div class="ac-panel ac-empty">Something went wrong loading this section: '+esc(e.message||e)+'</div></div>'}
+ if(quiet!==true)window.scrollTo(0,0)}
 window.addEventListener('hashchange',render);
-loadUser().then(render,render);
+S.ready=loadUser().catch(function(){});render();
 })();

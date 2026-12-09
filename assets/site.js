@@ -116,3 +116,7 @@ swap(true);tick();
 d.addEventListener('visibilitychange',function(){if(!d.hidden){swap(false);tick()}});
 addEventListener('pageshow',function(e){if(e.persisted){swap(false);tick()}});
 })();
+
+/* Warm the Skills Academy before it is opened: start fetching on hover/touch of any link to it. */
+(function(){var done=false;function warm(e){var a=e.target.closest&&e.target.closest('a[href$="skills-academy.html"]');if(!a||done)return;done=true;['skills-academy.html','assets/academy.css','assets/academy.js'].forEach(function(u){var l=document.createElement('link');l.rel='prefetch';l.href=u;document.head.appendChild(l)})}
+document.addEventListener('pointerover',warm,{passive:true});document.addEventListener('touchstart',warm,{passive:true})})();
