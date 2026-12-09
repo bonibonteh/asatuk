@@ -13,8 +13,15 @@
 <meta name="twitter:card" content="summary">
 <title>Skills Academy — ASA TUK</title>
 <script>document.documentElement.className="js";try{if(sessionStorage.getItem("asa")){document.documentElement.className+=" seen"}else{sessionStorage.setItem("asa","1")}}catch(e){}</script>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Poppins:wght@400;500;600;700&family=Kaushan+Script&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Poppins:wght@400;500;600;700&family=Kaushan+Script&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Poppins:wght@400;500;600;700&family=Kaushan+Script&display=swap" rel="stylesheet"></noscript>
 <link rel="icon" type="image/png" href="assets/favicon.png">
+<script src="assets/admin-config.js"></script>
+<script>/* start fetching the public catalogue at once, in parallel with the page and scripts */
+(function(){var c=window.ASATUK_SUPABASE,h=location.hash.replace(/^#\/?/,'').split('/')[0]||'home';if(!c||['home','courses','architecture','planning'].indexOf(h)<0||!window.fetch)return;
+var H={apikey:c.publishableKey,Authorization:'Bearer '+c.publishableKey,'Content-Type':'application/json'};
+function j(r){if(!r.ok)throw new Error(r.status);return r.json()}
+window.__acCat=fetch(c.url+'/rest/v1/rpc/academy_catalogue',{method:'POST',headers:H,body:'{}'}).then(j).catch(function(){return null});
+window.__acCats=fetch(c.url+'/rest/v1/academy_categories?select=id,name,chapter,architects_only&active=eq.true&order=name',{headers:H}).then(j).catch(function(){return null})})();</script>
 <link rel="preconnect" href="https://oppxkzbebvznohqwglgw.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/extra.css">
 <link rel="stylesheet" href="assets/nav.css"><link rel="stylesheet" href="assets/academy.css">
@@ -47,7 +54,7 @@
 <script src="assets/search.js"></script>
 <script src="assets/site.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-<script src="assets/admin-config.js" defer></script>
+
 <script src="assets/auth-session.js" defer></script><script src="assets/academy.js" defer></script>
 <script src="assets/snow.js" defer></script>
 </body>
