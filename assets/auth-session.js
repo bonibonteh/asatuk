@@ -132,6 +132,7 @@
     try {
       var doc = root.document, cfg = root.ASATUK_SUPABASE, st = safeStorage();
       if (!doc || !doc.documentElement || !doc.documentElement.classList || !cfg || !cfg.url || !st) return;
+      if (doc.documentElement.hasAttribute('data-no-auth-guard')) return; /* public pages (Skills Academy) have no sign-in panel to hide */
       if (/[?#&](type=recovery|access_token=|error=)/.test(String(root.location && (root.location.hash + root.location.search)))) return;
       var key = storageKeyFor(cfg.url);
       if (!hasStoredSession(st, key) && !hasStoredSession(st, LEGACY_KEYS[0])) return;
